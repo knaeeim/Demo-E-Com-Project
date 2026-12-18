@@ -39,3 +39,28 @@ export function useApi<T>(url: string | null) {
 
 /** Random id for idempotent POSTs (sale requestId). */
 export const newRequestId = () => crypto.randomUUID();
+
+/** Value that only updates after the user stops typing for `ms`. */
+export function useDebounced<T>(value: T, ms = 250) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+export type StockRow = {
+  locationId: string;
+  location: string;
+  variantId: string;
+  sku: string;
+  product: string;
+  category: string;
+  size: string;
+  color: string;
+  price: string;
+  quantity: number;
+};
+
+export type Page<T> = { page: number; pageSize: number; total: number; pages: number } & T;

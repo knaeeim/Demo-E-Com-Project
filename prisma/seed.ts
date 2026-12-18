@@ -8,10 +8,10 @@ import { PrismaClient } from "../src/generated/prisma/client.ts";
 export const DEMO_PASSWORD = "password123";
 
 const LOCATIONS = [
-  { key: "wh", name: "Central Warehouse", type: "WAREHOUSE", address: "Tejgaon I/A, Dhaka" },
-  { key: "dhanmondi", name: "Dhanmondi Outlet", type: "OUTLET", address: "Road 27, Dhanmondi, Dhaka" },
-  { key: "gulshan", name: "Gulshan Outlet", type: "OUTLET", address: "Gulshan Avenue, Dhaka" },
-  { key: "uttara", name: "Uttara Outlet", type: "OUTLET", address: "Sector 7, Uttara, Dhaka" },
+  { key: "wh", name: "Central Warehouse", type: "WAREHOUSE", address: "Tejgaon I/A, Dhaka", manager: "Rafiq Islam" },
+  { key: "dhanmondi", name: "Dhanmondi Outlet", type: "OUTLET", address: "Road 27, Dhanmondi, Dhaka", manager: "Tanvir Ahmed" },
+  { key: "gulshan", name: "Gulshan Outlet", type: "OUTLET", address: "Gulshan Avenue, Dhaka", manager: "Sadia Karim" },
+  { key: "uttara", name: "Uttara Outlet", type: "OUTLET", address: "Sector 7, Uttara, Dhaka", manager: "Imran Hossain" },
 ] as const;
 
 const PRODUCTS = [
@@ -34,10 +34,10 @@ export async function seed(prisma: PrismaClient) {
   }
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
-  await prisma.user.create({ data: { name: "Owner", email: "owner@retail.test", passwordHash, role: "OWNER" } });
+  await prisma.user.create({ data: { name: "Nusrat Jahan", email: "owner@retail.test", passwordHash, role: "OWNER" } });
   for (const l of LOCATIONS) {
     await prisma.user.create({
-      data: { name: `${l.name} Manager`, email: `${l.key}@retail.test`, passwordHash, role: "MANAGER", locationId: loc[l.key] },
+      data: { name: l.manager, email: `${l.key}@retail.test`, passwordHash, role: "MANAGER", locationId: loc[l.key] },
     });
   }
 

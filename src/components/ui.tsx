@@ -21,10 +21,10 @@ export function Button({ variant = "primary", className, ...p }: ComponentProps<
   );
 }
 
-const control = "h-9 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink placeholder:text-ink-3 transition-colors focus:border-ink/40 focus-visible:ring-2 focus-visible:ring-ink/15 outline-none disabled:bg-raised";
+const control = "h-9 rounded-lg border border-line bg-card px-3 text-sm text-ink placeholder:text-ink-3 transition-colors focus:border-ink/40 focus-visible:ring-2 focus-visible:ring-ink/15 outline-none disabled:bg-raised";
 
 export function Input({ className, ...p }: ComponentProps<"input">) {
-  return <input {...p} className={cx(control, className)} />;
+  return <input {...p} className={cx(control, "w-full", className)} />;
 }
 
 export function Select({ className, ...p }: ComponentProps<"select">) {
@@ -32,7 +32,7 @@ export function Select({ className, ...p }: ComponentProps<"select">) {
 }
 
 export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
-  return <textarea {...p} className={cx(control, "h-auto py-2", className)} />;
+  return <textarea {...p} className={cx(control, "h-auto w-full py-2", className)} />;
 }
 
 export function Field({ label, children, hint, className }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
