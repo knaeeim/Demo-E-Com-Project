@@ -1,26 +1,28 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Light graphite ramp + one accent (terracotta, like a garment tag). Surfaces stay neutral; colour is for meaning. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-page: #fafafa;
+  --color-card: #ffffff;
+  --color-raised: #f4f4f5;
+  --color-ink: #171717; /* primary text */
+  --color-ink-2: #525252; /* secondary text */
+  --color-ink-3: #737373; /* muted text, icons */
+  --color-line: rgb(23 23 23 / 0.08); /* hairline */
+  --color-accent: #a1461f;
+  --color-accent-soft: #f6ece7;
+  --color-good: #16a34a;
+  --color-bad: #dc2626;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
