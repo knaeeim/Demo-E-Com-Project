@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireLocation, scopeLocation } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { dhakaDayRange } from "@/lib/dates";
 import { route } from "@/lib/http";
 import { pageInfo, paging } from "@/lib/paging";
 import { createSale, saleInclude } from "@/lib/sales";
@@ -29,16 +30,7 @@ export const GET = route(async (req: NextRequest) => {
   const user = await requireUser();
   const p = req.nextUrl.searchParams;
   const pg = paging(p);
-  const day = z.iso.date().optional();
-  const from = day.parse(p.get("from") ?? undefined);
-  const to = day.parse(p.get("to") ?? undefined);
-  const where = {
-    locationId: scopeLocation(user, p.get("locationId")),
-    createdAt: {
-      ...(from && { gte: new Date(`${from}T00:00:00+06:00`) }), // dates are Dhaka days
-      ...(to && { lt: new Date(new Date(`${to}T00:00:00+06:00`).getTime() + 86_400_000) }),
-    },
-  };
+  const where = { locationId: scopeLocation(user, p.get("locationId")), createdAt: dhakaDayRange(p) };
   const [total, sales] = await Promise.all([
     prisma.sale.count({ where }),
     prisma.sale.findMany({ where, include: saleInclude, orderBy: { receiptNo: "desc" }, skip: pg.skip, take: pg.take }),

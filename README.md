@@ -104,3 +104,22 @@ All passwords: `password123`
   "ledger sum = stock" rule still holds per location; the missing units are visible on the transfer itself.
 - Any location can send to any other (outlet → warehouse returns, outlet → outlet rebalancing), not only
   warehouse → outlet; the same rules apply.
+
+### Returns and exchanges (7 days)
+- **"Within 7 days" = through the end of the 7th calendar day (Dhaka time) after the purchase day.** Bought any
+  time on 1 Dec → returnable until 8 Dec 23:59. That's what a shop and a customer mean, and it's easy to check
+  against the date on the receipt (stricter "168 hours" would make a 9 pm sale expire at 9 pm a week later).
+- **Only at the outlet that made the sale**, so the refund comes from the same till and the goods go back into
+  the stock they came from. Another outlet's manager can't even look up the receipt.
+- **Refund = the price actually paid** (copied onto the sale item), not today's price.
+- **Refunds go back the way the customer paid** (card sale → card refund). Otherwise a card purchase could be
+  turned into cash from the till.
+- **Returned goods go back into sellable stock.** Assumption: returns are in sellable condition; damaged items
+  would need a separate "damaged" stock bucket (see below).
+- **Can't return more than was bought**, across any number of returns. The sale row is locked (`SELECT … FOR UPDATE`)
+  during a return, so two returns of one receipt at the same moment run one after the other.
+- **Exchange = return + new sale in one transaction.** The returned value is used as credit on the new sale
+  (`Sale.creditApplied`): same price → no money moves; dearer → the customer pays only the difference; cheaper →
+  the rest is refunded. If an exchange item is out of stock, nothing happens at all (no half-done exchange).
+- This split (`Return.value` for goods, `Return.refundAmount` + `Sale.total − creditApplied` for money) is what
+  lets the end-of-day report count cash correctly.
