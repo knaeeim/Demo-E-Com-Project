@@ -156,3 +156,15 @@ model SaleItem {
   @@unique([saleId, variantId])
   @@index([variantId])
 }
+
+/// Every login attempt: used to rate-limit guessing, and doubles as a login audit log.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+}

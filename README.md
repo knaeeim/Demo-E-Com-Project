@@ -54,6 +54,11 @@ All passwords: `password123`
   trusted from the request body.
 - Login gives the same error and roughly the same response time for an unknown email and a wrong password, so it
   doesn't reveal which emails exist.
+- **Login rate limit, stored in Postgres** (`LoginAttempt`, `src/lib/rate-limit.ts`): 5 failures per email or 20 per
+  IP in 15 minutes → `429`; a successful login resets the email count. Postgres instead of process memory so it
+  survives restarts and works with several app instances without adding Redis; the table doubles as a login audit
+  log. Trade-off: someone can lock a known email out for 15 minutes; for a 5-user internal tool that's better than
+  unlimited password guessing.
 
 ### Products and stock
 - **New goods from suppliers enter only at the warehouse** (`POST /api/stock/receive`). Outlets get stock only
