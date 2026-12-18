@@ -54,3 +54,12 @@ All passwords: `password123`
   trusted from the request body.
 - Login gives the same error and roughly the same response time for an unknown email and a wrong password, so it
   doesn't reveal which emails exist.
+
+### Products and stock
+- **New goods from suppliers enter only at the warehouse** (`POST /api/stock/receive`). Outlets get stock only
+  through transfers, so every unit in an outlet can be traced back to a transfer.
+- **Adding a product** (owner only) creates one variant per size × colour and a stock row of 0 at every location,
+  so later stock updates always find their row.
+- Every stock change goes through one helper (`src/lib/stock.ts`) that updates `Stock` **and** writes the ledger row
+  in the same transaction: both happen or neither does.
+- "Low stock" means 3 or fewer (`LOW_STOCK_AT`); one constant, easy to change or make per-product later.

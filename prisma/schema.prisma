@@ -29,6 +29,7 @@ enum LocationType {
 
 enum MovementType {
   OPENING // opening stock from the seed / initial count
+  PURCHASE // new goods from a supplier received at the warehouse
   SALE
   RETURN
   TRANSFER_OUT // left the warehouse (now in transit)
