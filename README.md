@@ -63,3 +63,20 @@ All passwords: `password123`
 - Every stock change goes through one helper (`src/lib/stock.ts`) that updates `Stock` **and** writes the ledger row
   in the same transaction: both happen or neither does.
 - "Low stock" means 3 or fewer (`LOW_STOCK_AT`); one constant, easy to change or make per-product later.
+
+### Sales and "stock never goes negative"
+- **One atomic statement per item:** `UPDATE stock SET quantity = quantity - n WHERE … AND quantity >= n`.
+  The check and the write can't be split by another request. Postgres row-locks the stock row, so a second sale of
+  the same item waits for the first (milliseconds), then re-checks against the new quantity. 0 rows updated →
+  `409 Not enough stock`. The `CHECK (quantity >= 0)` is a second safety net.
+- **Whole sale in one transaction:** if any item is short, nothing is sold and nothing is written.
+- **No deadlocks:** items are merged and sorted by variant id before locking, so two multi-item sales always lock
+  rows in the same order.
+- **The screen can be stale, the database can't:** the POS shows stock as it was when loaded; the real check is the
+  UPDATE above at the moment of the sale.
+- **Prices come from the database**, never from the request, and are copied onto the sale item, so later price
+  changes don't change old receipts or refunds.
+- **Idempotent sales:** the POS sends a `requestId`; a double click or retried request returns the first sale
+  instead of selling twice (unique constraint, so it holds even for two requests at the same instant).
+- **Only outlets sell.** A manager trying another outlet's receipt gets `404`, not `403`, so it doesn't reveal it exists.
+- Proven by `tests/sales.test.ts` against a real Postgres: 20 parallel sales of the last 5 units → exactly 5 succeed.

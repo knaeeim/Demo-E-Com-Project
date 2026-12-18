@@ -26,7 +26,7 @@ export async function seed(prisma: PrismaClient) {
   // Children first (foreign keys are RESTRICT). TRUNCATE ... CASCADE also clears tables added in later steps.
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  if (tables.length) await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} CASCADE`);
+  if (tables.length) await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
 
   const loc: Record<string, string> = {};
   for (const l of LOCATIONS) {
