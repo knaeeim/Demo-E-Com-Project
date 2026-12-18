@@ -110,7 +110,7 @@ export function Pager({ page, pages, total, onPage, noun = "rows" }: { page: num
   return (
     <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3 text-xs text-ink-3">
       <span className="tnum">
-        {total} {noun}
+        {total} {total === 1 ? noun.replace(/s$/, "") : noun}
         {pages > 1 && ` · page ${page} of ${pages}`}
       </span>
       {pages > 1 && (

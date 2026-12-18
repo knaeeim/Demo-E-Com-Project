@@ -23,6 +23,22 @@ body {
   color: var(--color-ink);
 }
 
+/* Printing a receipt prints only the receipt. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-receipt,
+  .print-receipt * {
+    visibility: visible;
+  }
+  .print-receipt {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+
 .tnum {
   font-variant-numeric: tabular-nums;
 }
