@@ -9,8 +9,7 @@ import { StockPicker } from "@/components/stock-picker";
 import { Alert, Button, Card, Empty, Field, Table, Textarea, VariantTag } from "@/components/ui";
 import { api, type StockRow, useApi } from "@/lib/client";
 import { dateOnly, dateTime, taka } from "@/lib/format";
-import { returnDeadline } from "@/lib/return-policy";
-import { METHOD_LABEL, type Method, type Return, returnedQty, type Sale } from "@/lib/types";
+import { METHOD_LABEL, type Method, type Return, returnBy, returnedQty, type Sale } from "@/lib/types";
 
 type NewLine = StockRow & { qty: number };
 
@@ -24,7 +23,7 @@ export function ReturnForm({ receiptNo }: { receiptNo: string }) {
   if (done) return <Done r={done} onAnother={() => (setDone(null), reload())} />;
 
   const sale = data.sale;
-  const deadline = returnDeadline(new Date(sale.createdAt));
+  const deadline = returnBy(sale);
   const header = (
     <p className="mb-4 text-sm text-ink-2">
       Receipt {sale.receiptNo} · {sale.location.name} · {dateTime(sale.createdAt)} · {taka(sale.total)} {METHOD_LABEL[sale.paymentMethod]}
@@ -66,6 +65,9 @@ function Form({ sale, deadline, onDone }: { sale: Sale; deadline: Date; onDone: 
   const pay = Math.max(0, newTotal - value);
   const refund = Math.max(0, value - newTotal);
   const reserved = Object.fromEntries(lines.map((l) => [l.variantId, l.qty]));
+  // Same rule as the server: money back only up to what was paid on this receipt (not exchange credit).
+  const maxRefund = Number(sale.refundable ?? Infinity);
+  const overRefund = refund > maxRefund;
 
   function add(r: StockRow) {
     setLines((ls) => (ls.some((l) => l.variantId === r.variantId) ? ls.map((l) => (l.variantId === r.variantId ? { ...l, qty: Math.min(l.quantity, l.qty + 1) } : l)) : [...ls, { ...r, qty: 1 }]));
@@ -181,7 +183,11 @@ function Form({ sale, deadline, onDone }: { sale: Sale; deadline: Date; onDone: 
             <dd className="text-2xl font-medium">{taka(pay > 0 ? pay : refund)}</dd>
           </div>
         </dl>
-        {refund > 0 && sale.paymentMethod !== "CASH" && <p className="mt-2 text-xs text-ink-3">Refunds go back the way the sale was paid</p>}
+        {overRefund ? (
+          <p className="mt-2 text-xs text-bad">At most {taka(maxRefund)} can be refunded on this receipt (the rest was exchange credit); exchange for other items instead</p>
+        ) : (
+          refund > 0 && sale.paymentMethod !== "CASH" && <p className="mt-2 text-xs text-ink-3">Refunds go back the way the sale was paid</p>
+        )}
         {pay > 0 && (
           <div className="mt-4">
             <Segmented label="Payment method" value={method} onChange={setMethod} options={(["CASH", "CARD", "MOBILE"] as const).map((m) => ({ value: m, label: METHOD_LABEL[m] }))} />
@@ -192,7 +198,7 @@ function Form({ sale, deadline, onDone }: { sale: Sale; deadline: Date; onDone: 
         </Field>
         <div className="mt-4 space-y-3">
           <Alert>{error}</Alert>
-          <Button className="w-full" disabled={busy || value === 0 || (exchange && !lines.length)} onClick={submit}>
+          <Button className="w-full" disabled={busy || value === 0 || (exchange && !lines.length) || overRefund} onClick={submit}>
             {busy ? "Saving" : exchange ? "Complete exchange" : "Complete return"}
           </Button>
         </div>

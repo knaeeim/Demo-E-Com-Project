@@ -1,6 +1,5 @@
 import { dateOnly, dateTime, taka } from "@/lib/format";
-import { returnDeadline } from "@/lib/return-policy";
-import { METHOD_LABEL, returnedQty, type Sale } from "@/lib/types";
+import { METHOD_LABEL, returnBy, returnedQty, type Sale } from "@/lib/types";
 
 /**
  * The printed receipt, the one rich object on the POS: paper, mono figures, a torn edge. Shows what the customer
@@ -64,7 +63,7 @@ export function Receipt({ sale }: { sale: Sale }) {
         <p className="text-center text-xs text-ink-2">
           Exchange or return at this outlet
           <br />
-          until {dateOnly(returnDeadline(new Date(sale.createdAt)))}
+          until {dateOnly(returnBy(sale))}
         </p>
         <p className="mt-2 text-center text-xs text-ink-3">Served by {sale.user.name}</p>
       </div>

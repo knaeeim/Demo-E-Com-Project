@@ -2,7 +2,7 @@ import { Prisma, type PaymentMethod } from "@/generated/prisma/client";
 import type { Actor } from "./access";
 import { prisma } from "./db";
 import { HttpError } from "./http";
-import { assertOutlet, priceCart } from "./sales";
+import { assertOutlet, priceCart, purchasedAt, refundable } from "./sales";
 import { assertDayOpen } from "./cash";
 import { DHAKA_OFFSET, RETURN_DAYS, returnDeadline } from "./return-policy";
 import { addStock, normalizeItems, removeStock } from "./stock";
@@ -50,8 +50,9 @@ export async function createReturn(actor: Actor & { id: string }, input: Input) 
     await tx.$queryRaw`SELECT id FROM "Sale" WHERE id = ${input.saleId} FOR UPDATE`;
     const sale = await tx.sale.findUnique({ where: { id: input.saleId }, include: { items: { include: { returnItems: true } } } });
     if (!sale || (actor.role === "MANAGER" && actor.locationId !== sale.locationId)) throw new HttpError(404, "Sale not found");
-    if (Date.now() > returnDeadline(sale.createdAt).getTime()) {
-      throw new HttpError(400, `Returns are accepted within ${RETURN_DAYS} days; this sale was on ${new Date(sale.createdAt.getTime() + DHAKA_OFFSET).toISOString().slice(0, 10)}`);
+    const bought = await purchasedAt(tx, sale);
+    if (Date.now() > returnDeadline(bought).getTime()) {
+      throw new HttpError(400, `Returns are accepted within ${RETURN_DAYS} days; these goods were bought on ${new Date(bought.getTime() + DHAKA_OFFSET).toISOString().slice(0, 10)}`);
     }
 
     // What's still returnable per line = bought − already returned.
@@ -84,6 +85,14 @@ export async function createReturn(actor: Actor & { id: string }, input: Input) 
           items: { create: cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, unitPrice: i.unitPrice })) },
         },
       });
+    }
+
+    // Money only goes back up to what was paid on this receipt. On an exchange receipt part was paid with credit
+    // from an earlier return, which was already settled the way that sale was paid; refunding it again here (maybe
+    // in cash, against a card purchase) would pay it out twice or turn card money into cash from the till.
+    const maxRefund = await refundable(tx, sale);
+    if (value.sub(credit).gt(maxRefund)) {
+      throw new HttpError(400, `At most ৳${maxRefund.toFixed(0)} can be refunded on this receipt (the rest was exchange credit); exchange the items for others instead`);
     }
 
     const ret = await tx.return.create({

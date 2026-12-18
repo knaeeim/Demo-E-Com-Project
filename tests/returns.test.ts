@@ -109,4 +109,24 @@ describe("exchanges", () => {
     expect(await qty(cheap.id)).toBe(9);
     expect(await prisma.return.count()).toBe(0);
   });
+
+  it("an exchange receipt refunds only the money paid on it, never the exchange credit", async () => {
+    // Card purchase 450 → exchanged for 1850, customer pays 1400 cash.
+    const sale = await sell(cheap.id, 1, "CARD");
+    const ex = await createReturn(dhMgr, { saleId: sale.id, items: [{ variantId: cheap.id, quantity: 1 }], exchangeItems: [{ variantId: pricey.id, quantity: 1 }], paymentMethod: "CASH" });
+    const exSale = ex.exchangeSale!;
+    // Refunding the full 1850 in cash would turn the 450 card payment into cash from the till.
+    await expect(createReturn(dhMgr, { saleId: exSale.id, items: [{ variantId: pricey.id, quantity: 1 }] })).rejects.toMatchObject({ status: 400 });
+    // Exchanging it again for something cheaper is fine; the refund (1400) fits what was paid.
+    const again = await createReturn(dhMgr, { saleId: exSale.id, items: [{ variantId: pricey.id, quantity: 1 }], exchangeItems: [{ variantId: cheap.id, quantity: 1 }] });
+    expect(Number(again.refundAmount)).toBe(1400);
+    expect(again.refundMethod).toBe("CASH");
+  });
+
+  it("exchanging again doesn't restart the 7 days: the window follows the original purchase", async () => {
+    const sale = await sell(cheap.id, 1);
+    const ex = await createReturn(dhMgr, { saleId: sale.id, items: [{ variantId: cheap.id, quantity: 1 }], exchangeItems: [{ variantId: other.id, quantity: 1 }] });
+    await prisma.sale.update({ where: { id: sale.id }, data: { createdAt: new Date(Date.now() - 9 * 86_400_000) } });
+    await expect(createReturn(dhMgr, { saleId: ex.exchangeSale!.id, items: [{ variantId: other.id, quantity: 1 }] })).rejects.toMatchObject({ status: 400 });
+  });
 });

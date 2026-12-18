@@ -62,6 +62,7 @@ export default function NewTransferPage() {
                 onChange={(e) => {
                   setOwnerFrom(e.target.value);
                   setLines([]); // items were picked from the old source's stock
+                  if (e.target.value === toId) setToId(""); // can't send to itself
                 }}
                 className="w-full"
               >

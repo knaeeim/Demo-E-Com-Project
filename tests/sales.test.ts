@@ -75,6 +75,13 @@ describe("sales", () => {
     expect(await stockOf(x.id)).toBe(8);
   });
 
+  it("a requestId already used at another outlet returns nothing of that sale", async () => {
+    await setStock(x.id, 10);
+    await sell([{ variantId: x.id, quantity: 1 }], { requestId: "pos-req-456" });
+    const gulshan = (await prisma.location.findFirstOrThrow({ where: { name: "Gulshan Outlet" } })).id;
+    await expect(sell([{ variantId: x.id, quantity: 1 }], { requestId: "pos-req-456", locationId: gulshan })).rejects.toMatchObject({ status: 409 });
+  });
+
   it("price and total come from the database, quantities of a repeated item are merged", async () => {
     await setStock(x.id, 10);
     const sale = await sell([{ variantId: x.id, quantity: 1 }, { variantId: x.id, quantity: 2 }]);

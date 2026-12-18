@@ -1,4 +1,6 @@
 // Shapes of API responses as the browser sees them (Decimal money arrives as a string).
+import { returnDeadline } from "./return-policy";
+
 export type Method = "CASH" | "CARD" | "MOBILE";
 export const METHOD_LABEL: Record<Method, string> = { CASH: "Cash", CARD: "Card", MOBILE: "bKash / Nagad" };
 
@@ -17,7 +19,12 @@ export type Sale = {
   location: { name: string };
   user: { name: string };
   items: SaleItem[];
+  returnBy?: string; // from GET /api/sales/:id: an exchange receipt keeps the original purchase's deadline
+  refundable?: string; // money that can still be refunded on this receipt
 };
+
+/** Last moment this receipt's goods can come back. */
+export const returnBy = (s: Pick<Sale, "createdAt" | "returnBy">) => (s.returnBy ? new Date(s.returnBy) : returnDeadline(new Date(s.createdAt)));
 
 export const returnedQty = (i: SaleItem) => (i.returnItems ?? []).reduce((n, r) => n + r.quantity, 0);
 

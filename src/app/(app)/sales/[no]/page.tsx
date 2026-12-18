@@ -5,8 +5,7 @@ import { use, useState } from "react";
 import { Receipt } from "@/components/receipt";
 import { Button, Empty, PageTitle } from "@/components/ui";
 import { useApi } from "@/lib/client";
-import { returnDeadline } from "@/lib/return-policy";
-import { returnedQty, type Sale } from "@/lib/types";
+import { returnBy, returnedQty, type Sale } from "@/lib/types";
 
 export default function SalePage({ params }: PageProps<"/sales/[no]">) {
   const { no } = use(params);
@@ -15,7 +14,7 @@ export default function SalePage({ params }: PageProps<"/sales/[no]">) {
   if (error) return <Empty>{error}</Empty>;
   if (!data) return null;
   const s = data.sale;
-  const open = now <= returnDeadline(new Date(s.createdAt)).getTime();
+  const open = now <= returnBy(s).getTime();
   const anyLeft = s.items.some((i) => i.quantity > returnedQty(i));
 
   return (

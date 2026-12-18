@@ -41,6 +41,14 @@ export default function PosPage() {
     });
   }
 
+  // The cart was picked from the old outlet's stock: start again at the new one.
+  function changeOutlet(id: string) {
+    setOwnerOutlet(id);
+    setLines([]);
+    setSale(null);
+    setError("");
+  }
+
   async function refreshCart() {
     const fresh = await Promise.all(
       lines.map((l) => api<Page<{ rows: StockRow[] }>>(`/api/stock?locationId=${locationId}&q=${encodeURIComponent(l.sku)}`).then((r) => r.rows.find((x) => x.variantId === l.variantId)?.quantity ?? 0)),
@@ -71,7 +79,7 @@ export default function PosPage() {
 
   return (
     <>
-      <PageTitle sub={user.role === "OWNER" ? "Sell at an outlet" : user.location?.name} actions={<LocationPicker outletsOnly value={ownerOutlet} onChange={setOwnerOutlet} />}>
+      <PageTitle sub={user.role === "OWNER" ? "Sell at an outlet" : user.location?.name} actions={<LocationPicker outletsOnly value={ownerOutlet} onChange={changeOutlet} />}>
         New sale
       </PageTitle>
 

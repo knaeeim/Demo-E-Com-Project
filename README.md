@@ -22,7 +22,7 @@ npm run dev                     # http://localhost:3000
 Checks:
 
 ```bash
-npm test                        # 43 tests against TEST_DATABASE_URL (wiped and reseeded on every run)
+npm test                        # 46 tests against TEST_DATABASE_URL (wiped and reseeded on every run)
 npm run typecheck
 npm run lint
 ```
@@ -88,13 +88,15 @@ All passwords: `password123`. The sign-in page has a button per account that fil
   IP in 15 minutes → `429`; a successful login resets the email count. Postgres instead of process memory so it
   survives restarts and works with several app instances without adding Redis; the table doubles as a login audit
   log. Trade-off: someone can lock a known email out for 15 minutes; for a 5-user internal tool that's better than
-  unlimited password guessing.
+  unlimited password guessing. The IP comes from `X-Forwarded-For`, which only a trusted proxy should set; without
+  one, the per-IP limit can be dodged, but the per-email limit still holds.
 
 ### Products and stock
 - **New goods from suppliers enter only at the warehouse** (`POST /api/stock/receive`). Outlets get stock only
   through transfers, so every unit in an outlet can be traced back to a transfer.
 - **Adding a product** (owner only) creates one variant per size × colour and a stock row of 0 at every location,
-  so later stock updates always find their row.
+  so later stock updates always find their row. SKUs are built as `CODE-COL-SIZE`; clashes (Grey and Green both
+  give `GRE`) or an SKU already in use are refused with the SKU named, before anything is written.
 - Every stock change goes through one helper (`src/lib/stock.ts`) that updates `Stock` **and** writes the ledger row
   in the same transaction: both happen or neither does.
 - "Low stock" means 3 or fewer (`LOW_STOCK_AT`); one constant, easy to change or make per-product later.
@@ -112,7 +114,8 @@ All passwords: `password123`. The sign-in page has a button per account that fil
 - **Prices come from the database**, never from the request, and are copied onto the sale item, so later price
   changes don't change old receipts or refunds.
 - **Idempotent sales:** the POS sends a `requestId`; a double click or retried request returns the first sale
-  instead of selling twice (unique constraint, so it holds even for two requests at the same instant).
+  instead of selling twice (unique constraint, so it holds even for two requests at the same instant). The same id
+  from another outlet gets a `409`, never the other outlet's sale.
 - **Only outlets sell.** A manager trying another outlet's receipt gets `404`, not `403`, so it doesn't reveal it exists.
 - Proven by `tests/sales.test.ts` against a real Postgres: 20 parallel sales of the last 5 units → exactly 5 succeed.
 
@@ -151,6 +154,11 @@ All passwords: `password123`. The sign-in page has a button per account that fil
 - **Exchange = return + new sale in one transaction.** The returned value is used as credit on the new sale
   (`Sale.creditApplied`): same price → no money moves; dearer → the customer pays only the difference; cheaper →
   the rest is refunded. If an exchange item is out of stock, nothing happens at all (no half-done exchange).
+- **An exchange receipt keeps the original purchase date** for the 7 days, so swapping again and again can't
+  stretch the window.
+- **Money back only up to what was paid on that receipt.** On an exchange receipt part of the total was paid with
+  credit from an earlier return, which was already settled the way that sale was paid. Refunding it again (in cash
+  against a card purchase, say) would pay it out twice. Those items can still be exchanged for others.
 - This split (`Return.value` for goods, `Return.refundAmount` + `Sale.total − creditApplied` for money) is what
   lets the end-of-day report count cash correctly.
 
@@ -160,7 +168,8 @@ All passwords: `password123`. The sign-in page has a button per account that fil
   hands. Card and bKash/Nagad are shown per method but aren't in the drawer.
 - The manager enters the opening float and the counted cash; `difference = counted − expected` (negative = short).
 - **Blind count:** a manager sees the expected amount only after submitting their count, so the count can't be
-  nudged to match. The owner can see the live numbers any time.
+  nudged to match. The owner can see the live numbers any time. It's a nudge, not a secret: the manager could still
+  add up the day's cash sales from the Sales list.
 - **A closed day is final:** one closing per outlet per day (unique), and after it no sale or return is accepted at
   that outlet that day. Otherwise a late sale would silently make the closing wrong.
 - **No sale slips through while closing:** every sale/return takes a shared lock on its outlet row

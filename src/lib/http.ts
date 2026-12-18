@@ -18,7 +18,11 @@ export function route<A extends unknown[]>(handler: (...args: A) => Promise<Resp
       return await handler(...args);
     } catch (e) {
       if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
-      if (e instanceof ZodError) return Response.json({ error: "Invalid input", issues: e.issues }, { status: 400 });
+      if (e instanceof ZodError) {
+        // The first problem in words ("price: must be a multiple of 0.01"), so screens can show it as is.
+        const i = e.issues[0];
+        return Response.json({ error: i ? `${i.path.join(".") || "input"}: ${i.message}` : "Invalid input", issues: e.issues }, { status: 400 });
+      }
       if (e instanceof SyntaxError) return Response.json({ error: "Body must be valid JSON" }, { status: 400 });
       // Unique constraint (e.g. duplicate SKU) and foreign key (e.g. unknown variantId) errors from Prisma.
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return Response.json({ error: "Already exists" }, { status: 409 });

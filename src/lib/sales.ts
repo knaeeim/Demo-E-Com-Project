@@ -35,12 +35,37 @@ export async function assertOutlet(db: Tx | typeof prisma, locationId: string) {
   if (location?.type !== "OUTLET") throw new HttpError(400, "Sales happen at outlets only");
 }
 
+/** A repeated requestId only returns the earlier sale to the same outlet; anyone else gets no data back. */
+function sameRequest<T extends { locationId: string }>(sale: T, input: SaleInput) {
+  if (sale.locationId !== input.locationId) throw new HttpError(409, "This request id was already used");
+  return sale;
+}
+
+/**
+ * When the goods were first bought. An exchange receipt carries the date of the purchase it came from, so swapping
+ * items again and again can't stretch the 7-day window.
+ */
+export async function purchasedAt(db: Tx | typeof prisma, sale: { id: string; createdAt: Date }) {
+  let cur = sale;
+  for (;;) {
+    const r = await db.return.findUnique({ where: { exchangeSaleId: cur.id }, select: { sale: { select: { id: true, createdAt: true } } } });
+    if (!r) return cur.createdAt;
+    cur = r.sale;
+  }
+}
+
+/** Money that can still go back to the customer: what they paid on this receipt (exchange credit excluded) minus refunds so far. */
+export async function refundable(db: Tx | typeof prisma, sale: { id: string; total: Prisma.Decimal; creditApplied: Prisma.Decimal }) {
+  const done = await db.return.aggregate({ where: { saleId: sale.id }, _sum: { refundAmount: true } });
+  return sale.total.sub(sale.creditApplied).sub(done._sum.refundAmount ?? 0);
+}
+
 /** Sells at an outlet: takes the stock, records the sale and its ledger rows, all-or-nothing. */
 export async function createSale(input: SaleInput) {
   // Same requestId again (double click, network retry): return the sale already made instead of selling twice.
   if (input.requestId) {
     const existing = await prisma.sale.findUnique({ where: { requestId: input.requestId }, include: saleInclude });
-    if (existing) return existing;
+    if (existing) return sameRequest(existing, input);
   }
 
   await assertOutlet(prisma, input.locationId);
@@ -67,7 +92,7 @@ export async function createSale(input: SaleInput) {
   } catch (e) {
     // Two identical requests raced past the lookup above: the unique requestId stopped the second; return the first.
     if (input.requestId && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      return prisma.sale.findUniqueOrThrow({ where: { requestId: input.requestId }, include: saleInclude });
+      return sameRequest(await prisma.sale.findUniqueOrThrow({ where: { requestId: input.requestId }, include: saleInclude }), input);
     }
     throw e;
   }
