@@ -42,3 +42,15 @@ All passwords: `password123`
 - **`StockMovement` ledger.** Every change to stock also writes a signed row (sale, return, transfer out/in/loss).
   `SUM(change)` per location and variant always equals `Stock.quantity`, so any number can be explained and audited.
 - **Roles as a DB rule too:** a CHECK makes every manager belong to exactly one location and the owner to none.
+
+### Auth and role-based access
+- **Login → httpOnly session cookie holding a signed JWT** (HS256, 12 h). `httpOnly` keeps it away from page
+  JavaScript, `SameSite=Lax` stops it being sent on cross-site POSTs (CSRF).
+- **The token holds only the user id.** Role and location are loaded from the DB on every request, so moving a
+  manager to another outlet or removing them works immediately instead of after the token expires.
+- **One rule for location access** (`src/lib/access.ts`): a manager is pinned to their own location; asking for
+  another one is a `403`, never silently swapped. The owner can pick any location or see all. Every API goes through
+  it, so the rule cannot be forgotten in one endpoint. The location always comes from the logged-in user, never
+  trusted from the request body.
+- Login gives the same error and roughly the same response time for an unknown email and a wrong password, so it
+  doesn't reveal which emails exist.
