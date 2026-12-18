@@ -66,7 +66,7 @@ export function PageTitle({ children, sub, actions }: { children: ReactNode; sub
         <h1 className="text-2xl font-medium tracking-tight">{children}</h1>
         {sub && <p className="mt-1 text-sm text-ink-2">{sub}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function Alert({ tone = "red", children }: { tone?: "red" | "green" | "am
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cx("overflow-x-auto", className)}>
-      <table className="w-full text-sm [&_.num]:text-right [&_.num]:tnum [&_td]:h-10 [&_td]:px-4 [&_td]:py-2 [&_th]:h-9 [&_th]:px-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-normal [&_th]:text-ink-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-line [&_tbody_tr:hover]:bg-page">
+      <table className="w-full text-sm [&_.num]:text-right [&_.num]:whitespace-nowrap [&_.num]:tnum [&_td]:h-10 [&_td]:px-4 [&_td]:py-2 [&_th]:h-9 [&_th]:px-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-normal [&_th]:text-ink-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-line [&_tbody_tr:hover]:bg-page">
         {children}
       </table>
     </div>

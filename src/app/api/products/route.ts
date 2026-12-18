@@ -1,14 +1,26 @@
+import type { NextRequest } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { requireOwner } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { route } from "@/lib/http";
+import { pageInfo, paging } from "@/lib/paging";
 
-// Catalogue (no quantities): used by forms to pick variants.
-export const GET = route(async () => {
+// GET /api/products?q=&page=   Catalogue (no quantities), paginated by product.
+export const GET = route(async (req: NextRequest) => {
   await requireUser();
-  const products = await prisma.product.findMany({ include: { variants: { orderBy: { sku: "asc" } } }, orderBy: { name: "asc" } });
-  return Response.json({ products });
+  const p = req.nextUrl.searchParams;
+  const pg = paging(p, 20);
+  const q = p.get("q")?.trim();
+  const where: Prisma.ProductWhereInput = q
+    ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { category: { contains: q, mode: "insensitive" } }, { variants: { some: { sku: { contains: q, mode: "insensitive" } } } }] }
+    : {};
+  const [total, products] = await Promise.all([
+    prisma.product.count({ where }),
+    prisma.product.findMany({ where, include: { variants: { orderBy: [{ color: "asc" }, { id: "asc" }] } }, orderBy: { name: "asc" }, skip: pg.skip, take: pg.take }),
+  ]);
+  return Response.json({ ...pageInfo(pg, total), products });
 });
 
 const body = z.object({
