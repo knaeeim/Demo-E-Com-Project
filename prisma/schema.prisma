@@ -1,4 +1,10 @@
-// Retail Operations System — data model (models are added in the next step).
+// Retail Operations System — data model
+//
+// Conventions
+// - IDs are cuid() strings. Money is Decimal(12,2), never Float.
+// - Stock(location, variant).quantity is the single source of truth for "how many are here now".
+//   A CHECK (quantity >= 0) in the migration makes negative stock impossible even if app code is wrong.
+// - Every stock change also writes a StockMovement row (append-only ledger), so any number can be explained.
 
 generator client {
   provider            = "prisma-client"
@@ -9,4 +15,102 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  OWNER // sees and manages everything
+  MANAGER // sees and acts only on their own location
+}
+
+enum LocationType {
+  WAREHOUSE
+  OUTLET
+}
+
+enum MovementType {
+  OPENING // opening stock from the seed / initial count
+  SALE
+  RETURN
+  TRANSFER_OUT // left the warehouse (now in transit)
+  TRANSFER_IN // arrived at the outlet
+  TRANSFER_LOSS // sent but never arrived (recorded against the sending location)
+}
+
+model Location {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  type      LocationType
+  address   String?
+  users     User[]
+  stock     Stock[]
+  movements StockMovement[]
+}
+
+model User {
+  id           String          @id @default(cuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  role         Role
+  /// Required for MANAGER (CHECK constraint in migration), null for OWNER.
+  locationId   String?
+  location     Location?       @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  createdAt    DateTime        @default(now())
+  movements    StockMovement[]
+}
+
+model Product {
+  id        String    @id @default(cuid())
+  name      String
+  category  String
+  createdAt DateTime  @default(now())
+  variants  Variant[]
+}
+
+/// One sellable item: a product in one size and one colour.
+model Variant {
+  id        String          @id @default(cuid())
+  productId String
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sku       String          @unique
+  size      String
+  color     String
+  price     Decimal         @db.Decimal(12, 2)
+  stock     Stock[]
+  movements StockMovement[]
+
+  @@unique([productId, size, color])
+}
+
+/// Current quantity of one variant at one location. quantity >= 0 is enforced by the database.
+model Stock {
+  locationId String
+  variantId  String
+  quantity   Int      @default(0)
+  updatedAt  DateTime @updatedAt
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  variant    Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@id([locationId, variantId])
+  @@index([variantId])
+}
+
+/// Append-only ledger: one row per stock change. change is signed (+ in, - out).
+model StockMovement {
+  id         String       @id @default(cuid())
+  locationId String
+  variantId  String
+  change     Int
+  type       MovementType
+  /// Id of the sale / return / transfer that caused it.
+  refId      String?
+  userId     String?
+  createdAt  DateTime     @default(now())
+  location   Location     @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  variant    Variant      @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  user       User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([locationId, createdAt])
+  @@index([variantId])
+  @@index([refId])
 }

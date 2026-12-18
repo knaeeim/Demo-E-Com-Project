@@ -22,8 +22,23 @@ npm test                        # includes the concurrent-sales test
 
 ## Demo logins
 
-_(added with the seed data)_
+All passwords: `password123`
+
+| Role | Email | Sees |
+|---|---|---|
+| Owner | `owner@retail.test` | everything |
+| Warehouse manager | `wh@retail.test` | Central Warehouse |
+| Outlet manager | `dhanmondi@retail.test` | Dhanmondi Outlet |
+| Outlet manager | `gulshan@retail.test` | Gulshan Outlet |
+| Outlet manager | `uttara@retail.test` | Uttara Outlet |
 
 ## Decisions
 
-_(filled in as the features land)_
+### Data model
+- **Product → Variant.** A variant is one size + colour of a product, with its own SKU and price. Stock, sales and
+  transfers always point at a variant, never at a product.
+- **`Stock(location, variant, quantity)`** is the one place that says how many are on hand. The database enforces
+  `CHECK (quantity >= 0)`, so negative stock is impossible even if application code has a bug.
+- **`StockMovement` ledger.** Every change to stock also writes a signed row (sale, return, transfer out/in/loss).
+  `SUM(change)` per location and variant always equals `Stock.quantity`, so any number can be explained and audited.
+- **Roles as a DB rule too:** a CHECK makes every manager belong to exactly one location and the owner to none.
