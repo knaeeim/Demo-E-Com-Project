@@ -1,0 +1,12 @@
+// Retail Operations System — data model (models are added in the next step).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // .ts import paths so plain `node` (seed script, tests) can load the generated client too.
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
