@@ -8,29 +8,58 @@ role-based access (owner / outlet manager) and end-of-day cash reconciliation.
 
 ## Setup
 
-Requirements: Node 22+ and PostgreSQL 14+.
+Requirements: Node 22.18+ (the seed script is TypeScript run directly by Node) and PostgreSQL 14+.
 
 ```bash
 cp .env.example .env.local      # then edit DATABASE_URL / AUTH_SECRET
 createdb retail_ops && createdb retail_ops_test
-npm install
-npm run db:migrate              # creates the tables
-npm run db:seed                 # demo outlets, products, stock and users
+npm install                     # also generates the Prisma client
+npx prisma migrate deploy       # creates the tables
+npm run db:seed                 # demo locations, users, products, stock and two weeks of history
 npm run dev                     # http://localhost:3000
-npm test                        # includes the concurrent-sales test
 ```
+
+Checks:
+
+```bash
+npm test                        # 43 tests against TEST_DATABASE_URL (wiped and reseeded on every run)
+npm run typecheck
+npm run lint
+```
+
+`npm run db:seed` can be re-run any time; it wipes the database and starts over. It reseeds user ids too, so
+anyone signed in has to sign in again.
 
 ## Demo logins
 
-All passwords: `password123`
+All passwords: `password123`. The sign-in page has a button per account that fills these in.
 
 | Role | Email | Sees |
 |---|---|---|
-| Owner | `owner@retail.test` | everything |
-| Warehouse manager | `wh@retail.test` | Central Warehouse |
-| Outlet manager | `dhanmondi@retail.test` | Dhanmondi Outlet |
-| Outlet manager | `gulshan@retail.test` | Gulshan Outlet |
-| Outlet manager | `uttara@retail.test` | Uttara Outlet |
+| Owner (Nusrat Jahan) | `owner@retail.test` | everything |
+| Warehouse manager (Rafiq Islam) | `wh@retail.test` | Central Warehouse: stock, goods-in, transfers |
+| Outlet manager (Tanvir Ahmed) | `dhanmondi@retail.test` | Dhanmondi Outlet |
+| Outlet manager (Sadia Karim) | `gulshan@retail.test` | Gulshan Outlet |
+| Outlet manager (Imran Hossain) | `uttara@retail.test` | Uttara Outlet |
+
+### Demo data
+
+- 5 products in 36 size/colour variants; the warehouse is well stocked, outlets hold a few of each, and some
+  outlet rows are 0 or low on purpose.
+- The last 14 days have about 250 sales, a handful of returns and a cash closing per outlet per day. Two closings
+  are off (Gulshan short ৳200, Uttara over ৳50) and Uttara never closed one day. One transfer to Gulshan arrived
+  a piece short, and one to Uttara is still on the way.
+- Today is left empty, so a sale made in the demo shows up on the dashboard straight away.
+
+### A short walkthrough
+
+1. **Dhanmondi:** sell two items on **New sale** and look at the receipt, which shows the return deadline. Open
+   the receipt from **Sales** and do **Return or exchange**: swap one item for a dearer one and pay the difference.
+2. **Warehouse:** **Send stock** to Gulshan.
+3. **Gulshan:** open the transfer, count one piece fewer than was sent, and confirm with the shortage.
+4. **Dhanmondi:** **Close the day**. Enter the counted cash first; expected cash and the difference appear only
+   after closing. A sale after that is refused.
+5. **Owner:** the **Dashboard** shows all of the above, along with the seeded history.
 
 ## Decisions
 
@@ -39,7 +68,8 @@ All passwords: `password123`
   transfers always point at a variant, never at a product.
 - **`Stock(location, variant, quantity)`** is the one place that says how many are on hand. The database enforces
   `CHECK (quantity >= 0)`, so negative stock is impossible even if application code has a bug.
-- **`StockMovement` ledger.** Every change to stock also writes a signed row (sale, return, transfer out/in/loss).
+- **`StockMovement` ledger.** Every change to stock also writes a signed row (opening, purchase, sale, return,
+  transfer out/in).
   `SUM(change)` per location and variant always equals `Stock.quantity`, so any number can be explained and audited.
 - **Roles as a DB rule too:** a CHECK makes every manager belong to exactly one location and the owner to none.
 
@@ -153,3 +183,62 @@ What I think the owner looks at every day, in one request:
 6. **Best sellers** in the period, net of returns.
 - Aggregation is done in SQL (`GROUP BY`, `COUNT … FILTER`), not by loading rows into the app, so it stays fast as
   data grows; independent queries run in parallel. Values are at selling price (there is no cost price in the brief).
+
+### Assumptions
+- One currency (taka), prices include VAT, no discounts or promotions. Discounts are the first thing a real shop
+  would ask for (see below).
+- A price belongs to the variant, so every size and colour can have its own price.
+- "Today" and every date is the Dhaka calendar day (UTC+6, no daylight saving), whatever the server's timezone.
+- One cash drawer per outlet, counted once a day by the outlet manager.
+- Payments are cash, card or bKash/Nagad, and one sale is paid one way (no split payments).
+- Returned goods are sellable again.
+- The owner works across all outlets and can do anything a manager can, at any location.
+
+### Lists and pagination
+Every list endpoint (stock, sales, transfers, returns, closings, products) is paginated with `page` and `pageSize`
+(capped at 200) and returns `total` and `pages`. The data is small now, but sales grow every day and an
+unpaginated list would get slower each month. Search and filters run in the database.
+
+### Interface
+- **One screen per job, named for it:** New sale, Sales, Returns, Stock, Transfers, Close the day, Dashboard,
+  Products. The menu shows only what the role can use (the warehouse sees Transfers and Stock), and the API checks
+  again on every request, so a hidden link is never the only protection.
+- **The server is the source of truth.** Screens show stock as it was when loaded. When the server refuses (another
+  counter sold the last piece, the day was closed) the screen shows the server's reason and refreshes what it shows.
+  For example, the POS cart is cut down to what is really left.
+- **The receipt is the one rich object:** paper-like, figures in monospace, with the receipt number and the last
+  day for returns, which is what the customer needs later. It prints on its own (`window.print`).
+- **Variants always look the same:** a colour dot, the size and the SKU. Staff think "black, L", not in SKUs.
+- **Quiet design:** neutral greys, one accent colour (terracotta) for the main action, the selected day and links,
+  and green/amber/red only for meaning (matched, low, short). Numbers use tabular figures so columns line up.
+- **Dashboard chart:** net sales per day across outlets, with the chosen day in the accent and a per-outlet split
+  on hover. Everything else on the dashboard is a list, because the owner reads them as to-do lists (cash to check,
+  transfers to chase, stock to send).
+- Plain client components that call the JSON API with `fetch`. Every action is a plain API call, so the same
+  endpoints could serve a mobile app or a script.
+
+### What I'd improve with more time
+- **Discounts and promotions** (per item and per receipt, with a reason and limits per role). Real shops need these
+  on day one.
+- **A damaged / write-off stock bucket.** Today a return goes straight back into sellable stock. A return condition
+  ("damaged") should move it to a separate, non-sellable quantity, and stock counts should be able to record losses
+  with a reason (a new `ADJUSTMENT` movement).
+- **Cost price** on goods-in, so the dashboard can show margin and stock value at cost, not only at selling price.
+- **Correcting mistakes with an audit trail:** cancel an in-transit transfer, let the owner reopen or amend a
+  closed day, void a sale. Each would be its own record (never an edit or delete), so the ledger stays honest.
+- **Receipt numbers without gaps.** Receipt numbers come from a Postgres sequence, which doesn't roll back, so a
+  failed sale leaves a gap (receipt 4 after 1). Fine for operations; an accountant or the tax office may want a
+  gap-free series per outlet, generated inside the sale transaction.
+- **Periodic stock counts** (stock-take per outlet) that compare counted vs system quantity and post the difference.
+- **Reorder suggestions:** low stock is already shown next to the warehouse quantity; the next step is a
+  one-click transfer that pre-fills from it, based on recent sales speed.
+- **Split payments** (part cash, part card) and partial refunds to a different method with owner approval.
+- **Users and passwords from the UI** (add a manager, reset a password, deactivate someone). Today they come from
+  the seed.
+- **Offline-tolerant POS** for when the outlet's internet drops. The `requestId` already makes replaying a queued
+  sale safe; the missing part is the queue.
+- **A better tablet layout** for the POS (the cart stays visible next to the product list), and end-to-end browser
+  tests (Playwright) for the main flows. Today the logic is covered by API-level tests against a real Postgres,
+  and the screens were checked by hand.
+- **Operations:** structured request logs with the user and outlet, error tracking, database backups, and running
+  it with `next start` behind HTTPS.

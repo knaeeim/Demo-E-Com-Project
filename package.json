@@ -43,5 +43,8 @@
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  }
 }
