@@ -19,3 +19,22 @@ export type Sale = {
 };
 
 export const returnedQty = (i: SaleItem) => (i.returnItems ?? []).reduce((n, r) => n + r.quantity, 0);
+
+export type TransferStatus = "IN_TRANSIT" | "RECEIVED" | "RECEIVED_WITH_SHORTAGE";
+export type Transfer = {
+  id: string;
+  transferNo: number;
+  fromLocationId: string;
+  toLocationId: string;
+  status: TransferStatus;
+  note: string | null;
+  receiveNote: string | null;
+  sentAt: string;
+  receivedAt: string | null;
+  from: { name: string };
+  to: { name: string };
+  sentBy: { name: string };
+  receivedBy: { name: string } | null;
+  items: { id: string; variantId: string; quantitySent: number; quantityReceived: number | null; variant: VariantInfo }[];
+  totals: { sent: number; received: number | null; missing: number | null };
+};
