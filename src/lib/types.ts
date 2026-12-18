@@ -54,3 +54,20 @@ export type Return = {
   exchangeSale: { receiptNo: number; total: string; creditApplied: string; paymentMethod: Method } | null;
   items: { id: string; quantity: number; saleItem: { unitPrice: string; variant: VariantInfo } }[];
 };
+
+export type Money = { in: string; out: string; net: string };
+export type DaySummary = { date: string; salesCount: number; returnsCount: number; grossSales: string; returnsValue: string; netSales: string; byMethod: Record<Method, Money> };
+export type Closing = {
+  id: string;
+  businessDate: string;
+  openingFloat: string;
+  cashSales: string;
+  cashRefunds: string;
+  expectedCash: string;
+  countedCash: string;
+  difference: string;
+  note: string | null;
+  closedAt: string;
+  location?: { name: string };
+  closedBy: { name: string };
+};
