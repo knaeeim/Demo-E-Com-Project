@@ -9,6 +9,7 @@ export type SaleItem = { id: string; variantId: string; quantity: number; unitPr
 export type Sale = {
   id: string;
   receiptNo: number;
+  locationId: string;
   createdAt: string;
   paymentMethod: Method;
   total: string;
@@ -37,4 +38,19 @@ export type Transfer = {
   receivedBy: { name: string } | null;
   items: { id: string; variantId: string; quantitySent: number; quantityReceived: number | null; variant: VariantInfo }[];
   totals: { sent: number; received: number | null; missing: number | null };
+};
+
+export type Return = {
+  id: string;
+  returnNo: number;
+  createdAt: string;
+  value: string;
+  refundAmount: string;
+  refundMethod: Method;
+  reason: string | null;
+  location: { name: string };
+  user: { name: string };
+  sale: { receiptNo: number };
+  exchangeSale: { receiptNo: number; total: string; creditApplied: string; paymentMethod: Method } | null;
+  items: { id: string; quantity: number; saleItem: { unitPrice: string; variant: VariantInfo } }[];
 };
