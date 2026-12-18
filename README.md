@@ -139,3 +139,17 @@ All passwords: `password123`
   the closing's numbers or refused with 409. Tested with sales and a closing fired at the same moment.
 - Lock order is the same everywhere (outlet → sale → stock rows), so these locks can't deadlock each other.
 - Numbers are stored as a snapshot on the closing (what the manager was held to), not recalculated later.
+
+### Owner dashboard (`GET /api/dashboard?date=&days=7`, owner only)
+What I think the owner looks at every day, in one request:
+1. **Today per outlet:** sales count, gross, returns, net, money in/out per payment method, and whether the cash
+   was closed and by how much it was off.
+2. **Net sales trend** per outlet for the last N days (1–90), every day filled in (0 on days without sales).
+3. **Cash problems:** closings that didn't match, and past days with sales that were never closed at all.
+4. **Transfers:** what's on the road now (units, value, days on the way) and what went missing in transit in
+   the period (units, value, receiver's note).
+5. **Stock:** out-of-stock / low counts per outlet, the 50 worst items with how many the warehouse has to send,
+   and stock value per location.
+6. **Best sellers** in the period, net of returns.
+- Aggregation is done in SQL (`GROUP BY`, `COUNT … FILTER`), not by loading rows into the app, so it stays fast as
+  data grows; independent queries run in parallel. Values are at selling price (there is no cost price in the brief).
