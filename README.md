@@ -85,3 +85,22 @@ All passwords: `password123`
   instead of selling twice (unique constraint, so it holds even for two requests at the same instant).
 - **Only outlets sell.** A manager trying another outlet's receipt gets `404`, not `403`, so it doesn't reveal it exists.
 - Proven by `tests/sales.test.ts` against a real Postgres: 20 parallel sales of the last 5 units → exactly 5 succeed.
+
+### Transfers, stock in transit and shortages
+- **Dispatch** takes the stock out of the source immediately (same atomic, never-negative removal as a sale), and
+  the transfer is `IN_TRANSIT`. Goods on a truck are in **no** location's stock: the warehouse can't sell or resend
+  them and the outlet can't sell them before they physically arrive.
+- **Receive** is done by the destination (or the owner): they count every item and enter what actually arrived.
+  Only that count is added to the outlet's stock. The sender can't confirm its own delivery.
+- **Fewer arrived than were sent** → status `RECEIVED_WITH_SHORTAGE`; `quantitySent − quantityReceived` stays on
+  each item as "missing in transit", with the receiver's note. I don't auto-adjust or blame anyone: the owner sees
+  every shortage (units and value) on the dashboard and follows up. Missing units are deliberately **not** put back
+  into any stock, because nobody can sell them.
+- **More arrived than were sent** is rejected (DB CHECK too): that's a counting or packing error to sort out, not
+  stock to silently accept.
+- **Received only once:** the status change is a conditional `UPDATE … WHERE status = 'IN_TRANSIT'`, so two people
+  confirming at the same moment can't add the stock twice.
+- The ledger has `TRANSFER_OUT` at the source and `TRANSFER_IN` (arrived quantity) at the destination, so the
+  "ledger sum = stock" rule still holds per location; the missing units are visible on the transfer itself.
+- Any location can send to any other (outlet → warehouse returns, outlet → outlet rebalancing), not only
+  warehouse → outlet; the same rules apply.
