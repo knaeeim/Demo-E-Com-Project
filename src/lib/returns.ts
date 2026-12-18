@@ -3,6 +3,7 @@ import type { Actor } from "./access";
 import { prisma } from "./db";
 import { HttpError } from "./http";
 import { assertOutlet, priceCart } from "./sales";
+import { assertDayOpen } from "./cash";
 import { addStock, normalizeItems, removeStock } from "./stock";
 
 const DAY = 86_400_000;
@@ -48,7 +49,13 @@ export async function createReturn(actor: Actor & { id: string }, input: Input) 
   const returned = normalizeItems(input.items);
   const exchange = input.exchangeItems?.length ? input.exchangeItems : null;
 
+  // The outlet never changes on a sale, so it's safe to read before locking.
+  const outlet = await prisma.sale.findUnique({ where: { id: input.saleId }, select: { locationId: true } });
+  if (!outlet || (actor.role === "MANAGER" && actor.locationId !== outlet.locationId)) throw new HttpError(404, "Sale not found");
+
   return prisma.$transaction(async (tx) => {
+    // Lock order everywhere: outlet (day open?) → sale → stock rows.
+    await assertDayOpen(tx, outlet.locationId);
     // Lock the sale row: two returns against the same receipt run one after the other, so together they can never
     // return more than was bought.
     await tx.$queryRaw`SELECT id FROM "Sale" WHERE id = ${input.saleId} FOR UPDATE`;

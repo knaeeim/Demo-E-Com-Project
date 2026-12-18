@@ -1,4 +1,5 @@
 import { Prisma, type PaymentMethod } from "@/generated/prisma/client";
+import { assertDayOpen } from "./cash";
 import { prisma, type Tx } from "./db";
 import { HttpError } from "./http";
 import { normalizeItems, removeStock } from "./stock";
@@ -47,6 +48,7 @@ export async function createSale(input: SaleInput) {
 
   try {
     return await prisma.$transaction(async (tx) => {
+      await assertDayOpen(tx, input.locationId);
       const sale = await tx.sale.create({
         data: {
           locationId: input.locationId,

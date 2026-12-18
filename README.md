@@ -123,3 +123,19 @@ All passwords: `password123`
   the rest is refunded. If an exchange item is out of stock, nothing happens at all (no half-done exchange).
 - This split (`Return.value` for goods, `Return.refundAmount` + `Sale.total − creditApplied` for money) is what
   lets the end-of-day report count cash correctly.
+
+### End-of-day sales and cash
+- **Expected cash = opening float + cash taken − cash refunded** that Dhaka day. "Cash taken" is what customers
+  actually paid in cash (`Sale.total − creditApplied`), so an exchange only counts the difference that changed
+  hands. Card and bKash/Nagad are shown per method but aren't in the drawer.
+- The manager enters the opening float and the counted cash; `difference = counted − expected` (negative = short).
+- **Blind count:** a manager sees the expected amount only after submitting their count, so the count can't be
+  nudged to match. The owner can see the live numbers any time.
+- **A closed day is final:** one closing per outlet per day (unique), and after it no sale or return is accepted at
+  that outlet that day. Otherwise a late sale would silently make the closing wrong.
+- **No sale slips through while closing:** every sale/return takes a shared lock on its outlet row
+  (`FOR SHARE`, so sales don't block each other); the closing takes an exclusive lock (`FOR UPDATE`) on the same
+  row. The closing waits for in-flight sales and holds new ones back while it counts, so each sale is either in
+  the closing's numbers or refused with 409. Tested with sales and a closing fired at the same moment.
+- Lock order is the same everywhere (outlet → sale → stock rows), so these locks can't deadlock each other.
+- Numbers are stored as a snapshot on the closing (what the manager was held to), not recalculated later.

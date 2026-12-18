@@ -60,6 +60,7 @@ model Location {
   transfersOut Transfer[]      @relation("TransferFrom")
   transfersIn  Transfer[]      @relation("TransferTo")
   returns      Return[]
+  cashClosings CashClosing[]
 }
 
 model User {
@@ -77,6 +78,7 @@ model User {
   transfersSent     Transfer[]      @relation("TransferSentBy")
   transfersReceived Transfer[]      @relation("TransferReceivedBy")
   returns           Return[]
+  cashClosings      CashClosing[]
 }
 
 model Product {
@@ -260,4 +262,30 @@ model ReturnItem {
 
   @@unique([returnId, saleItemId])
   @@index([saleItemId])
+}
+
+/// End-of-day count for one outlet and one Dhaka calendar day. Written once; the numbers are a snapshot taken at
+/// closing, and no sale or return can be added to a closed day afterwards.
+model CashClosing {
+  id           String   @id @default(cuid())
+  locationId   String
+  businessDate DateTime @db.Date
+  /// Cash put in the drawer at opening (change float), entered by the manager.
+  openingFloat Decimal  @db.Decimal(12, 2)
+  /// Cash taken for sales (incl. exchange differences) minus cash refunds, that day.
+  cashSales    Decimal  @db.Decimal(12, 2)
+  cashRefunds  Decimal  @db.Decimal(12, 2)
+  /// openingFloat + cashSales - cashRefunds
+  expectedCash Decimal  @db.Decimal(12, 2)
+  countedCash  Decimal  @db.Decimal(12, 2)
+  /// countedCash - expectedCash: negative = cash short, positive = cash over.
+  difference   Decimal  @db.Decimal(12, 2)
+  note         String?
+  closedById   String
+  closedAt     DateTime @default(now())
+  location     Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  closedBy     User     @relation(fields: [closedById], references: [id], onDelete: Restrict)
+
+  @@unique([locationId, businessDate])
+  @@index([businessDate])
 }
